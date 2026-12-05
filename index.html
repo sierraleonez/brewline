@@ -1,0 +1,366 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Brewline</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600;700&family=DM+Mono:wght@300;400;500&display=swap">
+<style>
+/* Layout: single phone-width column. Two modes — setup (tabs, lists, pickers) and
+   focus (the whole screen is timer + current action + three buttons, nothing else). */
+:root{
+  --bg:#F1F0EC;
+  --surface:#FAFAF8;
+  --surface-2:#E7E5DF;
+  --fg:#1C1A17;
+  --fg-dim:#6B665D;
+  --line:#D6D3CA;
+  --accent:#B5781A;
+  --accent-soft:#F0E2C6;
+  --good:#3E7D5A;
+  --font-text:"Archivo","Helvetica Neue",Arial,sans-serif;
+  --font-num:"DM Mono",ui-monospace,"SF Mono",Menlo,monospace;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141210;--surface:#1E1B18;--surface-2:#282420;--fg:#F3F0EA;--fg-dim:#998F80;
+  --line:#332E28;--accent:#E0A542;--accent-soft:#3A2D16;--good:#6BB58C;color-scheme:dark;
+}}
+:root[data-theme="dark"]{
+  --bg:#141210;--surface:#1E1B18;--surface-2:#282420;--fg:#F3F0EA;--fg-dim:#998F80;
+  --line:#332E28;--accent:#E0A542;--accent-soft:#3A2D16;--good:#6BB58C;color-scheme:dark;
+}
+html,body{height:100%}
+body{background:var(--bg);color:var(--fg);font-family:var(--font-text);margin:0}
+*{box-sizing:border-box}
+button{font:inherit;cursor:pointer}
+.app{display:flex;flex-direction:column;height:100%;max-width:460px;margin:0 auto;position:relative}
+.screen{flex:1;overflow-y:auto;padding:18px 16px 120px}
+.screen[hidden],[hidden]{display:none!important}
+
+.eyebrow{font-family:var(--font-num);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--fg-dim);margin:0 0 8px}
+.title{font-size:20px;font-weight:700;letter-spacing:-.01em;margin:0}
+.sub{color:var(--fg-dim);font-size:13px;margin:4px 0 0}
+
+/* ---------- setup ---------- */
+.loaded{display:flex;flex-direction:column;gap:8px;margin:18px 0}
+.slot{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:13px 15px;text-align:left;color:inherit;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.slot .k{font-family:var(--font-num);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim);display:block}
+.slot .v{font-size:15px;font-weight:600;display:block;margin-top:3px}
+.slot .chev{color:var(--fg-dim);font-size:18px;flex-shrink:0}
+.recap{font-family:var(--font-num);font-size:12px;color:var(--fg-dim);display:flex;flex-wrap:wrap;gap:4px 16px;font-variant-numeric:tabular-nums;margin-bottom:16px}
+
+.steps-list{display:flex;flex-direction:column;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.srow{background:var(--surface);padding:11px 14px;display:flex;align-items:center;gap:12px;font-size:13px}
+.srow .i{font-family:var(--font-num);font-size:11px;color:var(--fg-dim);width:14px;flex-shrink:0}
+.srow .n{flex:1;min-width:0}
+.srow .t{font-family:var(--font-num);font-size:12px;color:var(--fg-dim);font-variant-numeric:tabular-nums}
+.start-wrap{position:absolute;left:0;right:0;bottom:0;padding:12px 16px;background:linear-gradient(to top,var(--bg) 70%,transparent)}
+
+/* ---------- focus mode ---------- */
+.focus{position:fixed;inset:0;background:var(--bg);z-index:20;display:flex;flex-direction:column;
+  padding:calc(24px + env(safe-area-inset-top,0px)) 20px calc(20px + env(safe-area-inset-bottom,0px))}
+.focus-top{font-family:var(--font-num);font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim);text-align:center;font-variant-numeric:tabular-nums}
+.focus-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center}
+.clock{font-family:var(--font-num);font-size:72px;font-weight:300;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.action{font-size:20px;font-weight:600;color:var(--fg-dim);letter-spacing:-.01em;text-wrap:balance}
+/* the two numbers you read mid-pour: time left and volume, equal weight */
+.heroes{display:flex;align-items:stretch;justify-content:center;gap:clamp(10px,5vw,26px);margin-top:14px;width:100%}
+.hero{display:flex;flex-direction:column;align-items:center;gap:7px;min-width:0;flex:1}
+.hero-n{font-family:var(--font-num);font-size:clamp(46px,17vw,74px);font-weight:400;line-height:1;letter-spacing:-.04em;color:var(--accent);font-variant-numeric:tabular-nums}
+.hero-k{font-family:var(--font-num);font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:var(--fg-dim);white-space:nowrap}
+.hero-div{width:1px;background:var(--line);flex-shrink:0}
+.hero.idle .hero-n{color:var(--fg-dim)}
+.clockline{display:flex;gap:10px;align-items:baseline;font-family:var(--font-num);font-size:14px;color:var(--fg-dim);margin-top:22px;font-variant-numeric:tabular-nums}
+.clockline .dot{opacity:.5}
+.cue{margin-top:18px;padding:9px 15px;border-radius:99px;background:var(--accent-soft);color:var(--accent);font-size:15px;font-weight:600;max-width:310px;text-wrap:balance}
+.ring{width:100%;max-width:300px;height:5px;background:var(--surface-2);border-radius:99px;overflow:hidden;margin-top:30px}
+.ring > i{display:block;height:100%;width:0;background:var(--accent);border-radius:99px;transition:width .12s linear}
+.focus-btns{display:flex;gap:10px}
+.fbtn{flex:1;padding:18px 8px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font-weight:600;font-size:15px}
+.fbtn.primary{background:var(--accent);border-color:var(--accent);color:#17130B;flex:1.6}
+.fbtn.quiet{color:var(--fg-dim)}
+.fbtn:active{transform:scale(.985)}
+
+/* ---------- cards ---------- */
+.card{display:block;width:100%;text-align:left;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:10px;color:inherit}
+.card-top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card-name{font-size:16px;font-weight:700}
+.meta{font-family:var(--font-num);font-size:12px;color:var(--fg-dim);margin-top:7px;display:flex;flex-wrap:wrap;gap:4px 14px;font-variant-numeric:tabular-nums}
+.pill{font-family:var(--font-num);font-size:10px;letter-spacing:.08em;text-transform:uppercase;padding:3px 8px;border-radius:99px;background:var(--surface-2);color:var(--fg-dim);white-space:nowrap}
+.pill.peak{background:var(--accent-soft);color:var(--good)}
+.notes{font-size:13px;color:var(--fg-dim);margin-top:9px;line-height:1.5}
+.card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+
+/* ---------- finish ---------- */
+.finish{width:100%;max-width:330px;text-align:left}
+.stars{display:flex;gap:8px;margin:16px 0;justify-content:center}
+.star{width:44px;height:44px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg-dim);font-size:16px}
+.star.on{background:var(--accent);border-color:var(--accent);color:#17130B}
+textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);padding:11px;font:inherit;font-size:14px;resize:vertical;min-height:70px}
+
+.tabs{display:flex;border-top:1px solid var(--line);background:var(--surface)}
+.tab{flex:1;padding:11px 4px calc(11px + env(safe-area-inset-bottom,0px));background:none;border:0;color:var(--fg-dim);font-family:var(--font-num);font-size:11px;letter-spacing:.1em;text-transform:uppercase}
+.tab[aria-selected="true"]{color:var(--accent);box-shadow:inset 0 2px 0 var(--accent)}
+.empty{color:var(--fg-dim);font-size:14px;text-align:center;padding:36px 10px;line-height:1.6}
+.sketch-note{font-size:12px;color:var(--fg-dim);border-top:1px solid var(--line);margin-top:22px;padding-top:12px}
+.fbtn:focus-visible,.slot:focus-visible,.tab:focus-visible,.card:focus-visible,.star:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+
+<div class="app">
+  <!-- ===== SETUP ===== -->
+  <section class="screen" id="s-brew">
+    <p class="eyebrow">Ready to brew</p>
+    <h1 class="title" id="setup-title">Hoffmann V60</h1>
+    <div class="recap" id="setup-recap"></div>
+
+    <div class="loaded">
+      <button class="slot" id="slot-bean"><span><span class="k">Bean</span><span class="v" id="bean-v">—</span></span><span class="chev">›</span></button>
+      <button class="slot" id="slot-recipe"><span><span class="k">Recipe</span><span class="v" id="recipe-v">—</span></span><span class="chev">›</span></button>
+    </div>
+
+    <div class="steps-list" id="steps-list"></div>
+    <p class="sketch-note">Sketch — the timer runs for real, data is in-memory only.</p>
+    <div class="start-wrap"><button class="fbtn primary" id="btn-start" style="width:100%">Start brew</button></div>
+  </section>
+
+  <!-- ===== RECIPES ===== -->
+  <section class="screen" id="s-recipes" hidden>
+    <p class="eyebrow">Recipes</p>
+    <h1 class="title">Your pour-overs</h1>
+    <p class="sub">Tap one to load it.</p>
+    <div id="recipe-list" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ===== BEANS ===== -->
+  <section class="screen" id="s-beans" hidden>
+    <p class="eyebrow">Beans</p>
+    <h1 class="title">The shelf</h1>
+    <p class="sub">Days off roast updates on its own.</p>
+    <div id="bean-list" style="margin-top:16px"></div>
+  </section>
+
+  <!-- ===== LOG ===== -->
+  <section class="screen" id="s-log" hidden>
+    <p class="eyebrow">Log</p>
+    <h1 class="title">Past brews</h1>
+    <p class="sub">Every finished brew, tied to the bag it came from.</p>
+    <div id="log-list" style="margin-top:16px"></div>
+  </section>
+
+  <nav class="tabs" role="tablist" id="tabs">
+    <button class="tab" role="tab" aria-selected="true" data-screen="brew">Brew</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="recipes">Recipes</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="beans">Beans</button>
+    <button class="tab" role="tab" aria-selected="false" data-screen="log">Log</button>
+  </nav>
+</div>
+
+<!-- ===== FOCUS MODE ===== -->
+<div class="focus" id="focus" hidden>
+  <div class="focus-top" id="f-top">Step 1 of 5</div>
+  <div class="focus-mid" id="f-mid">
+    <div class="action" id="f-action">Circular pour</div>
+    <div class="heroes">
+      <div class="hero"><span class="hero-n" id="f-left">0:30</span><span class="hero-k">left in step</span></div>
+      <div class="hero-div"></div>
+      <div class="hero"><span class="hero-n" id="f-vol">60</span><span class="hero-k" id="f-vol-k">ml on scale</span></div>
+    </div>
+    <div class="cue" id="f-cue" hidden></div>
+    <div class="ring"><i id="f-ring"></i></div>
+    <div class="clockline"><span id="f-clock">0:00</span><span class="dot">·</span><span id="f-span">0:00 – 0:30</span></div>
+  </div>
+  <div class="focus-btns" id="f-btns">
+    <button class="fbtn primary" id="f-pause">Pause</button>
+    <button class="fbtn" id="f-next">Next</button>
+    <button class="fbtn quiet" id="f-reset">Reset</button>
+  </div>
+</div>
+
+<script>
+const recipes = [
+  { id:'r0', name:'Goyang 3-pour', dose:13, water:200, unit:'ml', grind:'Medium', temp:92,
+    steps:[{label:'Circular pour',target:60,dur:30,cue:'Goyang dripper kenceng, 10 detik'},
+           {label:'Circular pour',target:120,dur:60},
+           {label:'Circular pour',target:200,dur:60,cue:'Goyang dripper 5x'}]},
+  { id:'r1', name:'Hoffmann V60', dose:30, water:500, grind:'Medium, 7 clicks (C40)', temp:95,
+    steps:[{label:'Bloom',target:60,dur:45},{label:'Main pour',target:300,dur:30},
+           {label:'Final pour',target:500,dur:30},{label:'Swirl & settle',target:500,dur:15},
+           {label:'Drawdown',target:500,dur:70}]},
+  { id:'r2', name:'Tetsu 4:6', dose:20, water:300, grind:'Coarse, 9 clicks (C40)', temp:93,
+    steps:[{label:'Pour 1',target:50,dur:45},{label:'Pour 2',target:120,dur:45},
+           {label:'Pour 3',target:180,dur:45},{label:'Pour 4',target:240,dur:45},
+           {label:'Pour 5',target:300,dur:45},{label:'Drawdown',target:300,dur:60}]},
+  { id:'r3', name:'Weekday quick', dose:15, water:240, grind:'Medium-fine, 6 clicks', temp:94,
+    steps:[{label:'Bloom',target:45,dur:35},{label:'Pour to half',target:150,dur:30},
+           {label:'Pour to full',target:240,dur:30},{label:'Drawdown',target:240,dur:55}]}
+];
+const beans = [
+  { id:'b1', name:'Gayo Natural', roaster:'Common Grounds', origin:'Aceh, Indonesia', roast:'Medium',
+    roasted:'2026-09-27', notes:'Jackfruit, brown sugar, heavy body. Likes a coarser grind.' },
+  { id:'b2', name:'Toraja Sapan', roaster:'Tanamera', origin:'Sulawesi, Indonesia', roast:'Medium-dark',
+    roasted:'2026-09-15', notes:'Dark chocolate, cedar, low acidity. Forgiving.' },
+  { id:'b3', name:'Yirgacheffe G1', roaster:'Kopi Kalyan', origin:'Yirgacheffe, Ethiopia', roast:'Light',
+    roasted:'2026-10-02', notes:'Bergamot, peach, jasmine. Needs 95 °C and a gentle pour.' }
+];
+let log = [
+  { bean:'Toraja Sapan', recipe:'Hoffmann V60', date:'2026-10-05', rating:4, note:'Good body. Slightly fast drawdown — grind one click finer next time.' },
+  { bean:'Gayo Natural', recipe:'Tetsu 4:6', date:'2026-10-03', rating:3, note:'Too bitter at the end. Dropped the last pour to 280 g on the second try.' }
+];
+
+let recipe = recipes.find(r => r.id === 'r0'), bean = beans[0];
+let stepIdx = 0, elapsed = 0, running = false, tick = null, lastTs = 0;
+
+const $ = id => document.getElementById(id);
+const mmss = s => Math.floor(s/60) + ':' + String(Math.floor(s%60)).padStart(2,'0');
+const total = r => r.steps.reduce((a,s)=>a+s.dur,0);
+const startOf = i => recipe.steps.slice(0,i).reduce((a,s)=>a+s.dur,0);
+const daysOff = iso => Math.round((Date.now() - new Date(iso+'T00:00:00')) / 86400000);
+const buzz = () => { if(navigator.vibrate) try{ navigator.vibrate(180); }catch(e){} };
+
+/* ---------- setup screen ---------- */
+function renderSetup(){
+  $('setup-title').textContent = recipe.name;
+  const u = recipe.unit || 'g';
+  $('setup-recap').innerHTML = '<span>'+recipe.dose+' g / '+recipe.water+' '+u+'</span>'
+    + '<span>1:'+(recipe.water/recipe.dose).toFixed(1)+'</span><span>'+recipe.temp+' °C</span>'
+    + '<span>'+mmss(total(recipe))+'</span>';
+  $('bean-v').textContent = bean.name;
+  $('recipe-v').textContent = recipe.grind;
+  $('steps-list').innerHTML = recipe.steps.map((s,i)=>{
+    const p = i>0 ? recipe.steps[i-1].target : 0;
+    const amt = s.target - p > 0 ? ' · to '+s.target+' '+u : '';
+    const cue = s.cue ? '<br><span style="color:var(--accent)">'+s.cue+'</span>' : '';
+    return '<div class="srow"><span class="i">'+(i+1)+'</span><span class="n">'+s.label+amt+cue
+      +'</span><span class="t">'+mmss(s.dur)+'</span></div>';
+  }).join('');
+}
+
+/* ---------- focus mode ---------- */
+function renderFocus(){
+  const st = recipe.steps[stepIdx], prev = stepIdx>0 ? recipe.steps[stepIdx-1].target : 0;
+  const into = Math.min(Math.max(elapsed - startOf(stepIdx), 0), st.dur);
+  $('f-top').textContent = 'Step ' + (stepIdx+1) + ' of ' + recipe.steps.length + ' · ' + mmss(total(recipe)) + ' total';
+  const s0 = startOf(stepIdx), u = recipe.unit || 'g', pouring = st.target > prev;
+  $('f-clock').textContent = mmss(elapsed);
+  $('f-span').textContent = mmss(s0) + ' – ' + mmss(s0 + st.dur);
+  $('f-left').textContent = mmss(Math.max(st.dur - into, 0));
+  $('f-action').textContent = st.label;
+  $('f-vol').textContent = pouring ? st.target : '—';
+  $('f-vol-k').textContent = pouring ? u + ' on scale' : 'no pour';
+  $('f-vol').parentElement.classList.toggle('idle', !pouring);
+  $('f-cue').textContent = st.cue || '';
+  $('f-cue').hidden = !st.cue;
+  $('f-ring').style.width = (into / st.dur * 100) + '%';
+  $('f-pause').textContent = running ? 'Pause' : 'Resume';
+}
+
+function loop(){
+  const now = performance.now();
+  elapsed += (now - lastTs)/1000; lastTs = now;
+  const end = startOf(stepIdx) + recipe.steps[stepIdx].dur;
+  if (elapsed >= end){
+    if (stepIdx < recipe.steps.length-1){ stepIdx++; buzz(); }
+    else { elapsed = end; return finish(); }
+  }
+  renderFocus();
+}
+function run(){ running = true; lastTs = performance.now(); tick = setInterval(loop,100); renderFocus(); }
+function halt(){ running = false; clearInterval(tick); renderFocus(); }
+
+function enterFocus(){ stepIdx = 0; elapsed = 0; $('focus').hidden = false; renderFocus(); run(); }
+function exitFocus(){ halt(); $('focus').hidden = true; }
+
+function finish(){
+  halt(); buzz();
+  let rating = 0;
+  $('f-top').textContent = 'Brew complete';
+  $('f-mid').innerHTML =
+    '<div class="clock">'+mmss(total(recipe))+'</div>'
+    + '<div class="finish"><div class="action" style="font-size:22px;text-align:center">'+bean.name+'</div>'
+    + '<p class="notes" style="text-align:center;margin-top:4px">'+recipe.name+' · '+recipe.dose+' g in, '+recipe.water+' g out</p>'
+    + '<div class="stars" id="stars"></div>'
+    + '<textarea id="brew-note" placeholder="How was it?"></textarea></div>';
+  $('f-btns').innerHTML = '<button class="fbtn primary" id="f-save">Save to log</button>'
+    + '<button class="fbtn quiet" id="f-discard">Discard</button>';
+
+  const draw = () => { $('stars').innerHTML = [1,2,3,4,5].map(n =>
+    '<button class="star '+(n<=rating?'on':'')+'" data-n="'+n+'" aria-label="'+n+' of 5">'+n+'</button>').join(''); };
+  draw();
+  $('stars').addEventListener('click', e => { const b = e.target.closest('.star'); if(b){ rating = +b.dataset.n; draw(); }});
+  $('f-save').addEventListener('click', () => {
+    log.unshift({ bean:bean.name, recipe:recipe.name, date:new Date().toISOString().slice(0,10),
+                  rating, note:$('brew-note').value.trim() });
+    renderLog(); resetFocusDom(); exitFocus(); show('log');
+  });
+  $('f-discard').addEventListener('click', () => { resetFocusDom(); exitFocus(); });
+}
+
+function resetFocusDom(){
+  $('f-mid').innerHTML = '<div class="action" id="f-action"></div>'
+    + '<div class="heroes"><div class="hero"><span class="hero-n" id="f-left">0:00</span>'
+    + '<span class="hero-k">left in step</span></div><div class="hero-div"></div>'
+    + '<div class="hero"><span class="hero-n" id="f-vol">0</span><span class="hero-k" id="f-vol-k">on scale</span></div></div>'
+    + '<div class="cue" id="f-cue" hidden></div>'
+    + '<div class="ring"><i id="f-ring"></i></div>'
+    + '<div class="clockline"><span id="f-clock"></span><span class="dot">·</span><span id="f-span"></span></div>';
+  $('f-btns').innerHTML = '<button class="fbtn primary" id="f-pause">Pause</button>'
+    + '<button class="fbtn" id="f-next">Next</button>'
+    + '<button class="fbtn quiet" id="f-reset">Reset</button>';
+  wireFocus();
+}
+function wireFocus(){
+  $('f-pause').addEventListener('click', () => running ? halt() : run());
+  $('f-next').addEventListener('click', () => {
+    if (stepIdx < recipe.steps.length-1){ stepIdx++; elapsed = startOf(stepIdx); renderFocus(); }
+    else finish();
+  });
+  $('f-reset').addEventListener('click', () => { halt(); exitFocus(); });
+}
+
+/* ---------- lists ---------- */
+function renderRecipes(){
+  $('recipe-list').innerHTML = recipes.map(r =>
+    '<button class="card '+(r.id===recipe.id?'sel':'')+'" data-r="'+r.id+'">'
+    + '<div class="card-top"><span class="card-name">'+r.name+'</span><span class="pill">1:'+(r.water/r.dose).toFixed(1)+'</span></div>'
+    + '<div class="meta"><span>'+r.dose+' g / '+r.water+' '+(r.unit||'g')+'</span><span>'+r.temp+' °C</span>'
+    + '<span>'+mmss(total(r))+'</span><span>'+r.steps.length+' steps</span></div>'
+    + '<p class="notes">'+r.grind+'</p></button>').join('');
+}
+function renderBeans(){
+  $('bean-list').innerHTML = beans.map(b => {
+    const d = daysOff(b.roasted);
+    const [txt,cls] = d < 4 ? ['Resting','pill'] : (d <= 21 ? ['Peak · day '+d,'pill peak'] : ['Day '+d,'pill']);
+    return '<button class="card '+(b.id===bean.id?'sel':'')+'" data-b="'+b.id+'">'
+    + '<div class="card-top"><span class="card-name">'+b.name+'</span><span class="'+cls+'">'+txt+'</span></div>'
+    + '<div class="meta"><span>'+b.roaster+'</span><span>'+b.origin+'</span><span>'+b.roast+'</span></div>'
+    + '<p class="notes">'+b.notes+'</p></button>';
+  }).join('');
+}
+function renderLog(){
+  $('log-list').innerHTML = log.length ? log.map(e =>
+    '<div class="card"><div class="card-top"><span class="card-name">'+e.bean+'</span>'
+    + '<span class="pill">'+(e.rating?('★ '+e.rating+'/5'):'unrated')+'</span></div>'
+    + '<div class="meta"><span>'+e.recipe+'</span><span>'+e.date+'</span></div>'
+    + (e.note ? '<p class="notes">'+e.note+'</p>' : '')+'</div>').join('')
+    : '<p class="empty">No brews logged yet.<br>Finish one and it lands here.</p>';
+}
+
+/* ---------- nav ---------- */
+function show(name){
+  ['brew','recipes','beans','log'].forEach(n => $('s-'+n).hidden = (n !== name));
+  document.querySelectorAll('.tab').forEach(t => t.setAttribute('aria-selected', String(t.dataset.screen === name)));
+}
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => show(t.dataset.screen)));
+$('slot-recipe').addEventListener('click', () => show('recipes'));
+$('slot-bean').addEventListener('click', () => show('beans'));
+$('btn-start').addEventListener('click', enterFocus);
+$('recipe-list').addEventListener('click', e => {
+  const c = e.target.closest('[data-r]'); if(!c) return;
+  recipe = recipes.find(r => r.id === c.dataset.r); renderRecipes(); renderSetup(); show('brew');
+});
+$('bean-list').addEventListener('click', e => {
+  const c = e.target.closest('[data-b]'); if(!c) return;
+  bean = beans.find(b => b.id === c.dataset.b); renderBeans(); renderSetup(); show('brew');
+});
+wireFocus();
+renderSetup(); renderRecipes(); renderBeans(); renderLog();
+</script>
+
+</body></html>
