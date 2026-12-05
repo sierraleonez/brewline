@@ -87,6 +87,26 @@ button{font:inherit;cursor:pointer}
 .notes{font-size:13px;color:var(--fg-dim);margin-top:9px;line-height:1.5}
 .card.sel{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
 
+/* ---------- add / sheet ---------- */
+.addbar{display:flex;justify-content:flex-end}
+.addbtn{padding:8px 14px;border-radius:99px;border:1px solid var(--line);background:var(--surface);color:var(--accent);font-weight:600;font-size:13px}
+.sheet{position:fixed;inset:0;z-index:30;display:flex;align-items:flex-end;justify-content:center;background:rgba(20,18,16,.45)}
+.sheet-in{width:100%;max-width:460px;max-height:92%;overflow-y:auto;background:var(--bg);border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 30px rgba(0,0,0,.18)}
+.sheet-in .title{margin-bottom:14px}
+.field{margin-bottom:12px}
+.field label{display:block;font-family:var(--font-num);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim);margin-bottom:5px}
+.field input,.field select{width:100%;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--fg);font:inherit;font-size:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
+.grid3 .field{margin:0}
+.stephead{display:grid;grid-template-columns:1fr 74px 74px;gap:6px;margin-bottom:6px;padding-right:16px}
+.stephead span{font-family:var(--font-num);font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--fg-dim)}
+.steprow{position:relative;border:1px solid var(--line);border-radius:12px;background:var(--surface);padding:10px 11px;margin-bottom:8px}
+.steprow .grid{display:grid;grid-template-columns:1fr 74px 74px;gap:6px}
+.steprow .field{margin:0}
+.scue{width:100%;margin-top:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--fg);font:inherit;font-size:13px}
+.srm{position:absolute;top:-8px;right:-8px;width:24px;height:24px;border-radius:99px;border:1px solid var(--line);background:var(--surface-2);color:var(--fg-dim);font-size:13px;line-height:1}
+.sheet-btns{display:flex;gap:10px;margin-top:14px}
+
 /* ---------- finish ---------- */
 .finish{width:100%;max-width:330px;text-align:left}
 .stars{display:flex;gap:8px;margin:16px 0;justify-content:center}
@@ -125,6 +145,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:v
     <p class="eyebrow">Recipes</p>
     <h1 class="title">Your pour-overs</h1>
     <p class="sub">Tap one to load it.</p>
+    <div class="addbar" style="margin-top:16px"><button class="addbtn" id="add-recipe">+ Add recipe</button></div>
     <div id="recipe-list" style="margin-top:16px"></div>
   </section>
 
@@ -133,6 +154,7 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:v
     <p class="eyebrow">Beans</p>
     <h1 class="title">The shelf</h1>
     <p class="sub">Days off roast updates on its own.</p>
+    <div class="addbar" style="margin-top:16px"><button class="addbtn" id="add-bean">+ Add bean</button></div>
     <div id="bean-list" style="margin-top:16px"></div>
   </section>
 
@@ -151,6 +173,9 @@ textarea{width:100%;border:1px solid var(--line);border-radius:10px;background:v
     <button class="tab" role="tab" aria-selected="false" data-screen="log">Log</button>
   </nav>
 </div>
+
+<!-- ===== ADD SHEET ===== -->
+<div class="sheet" id="sheet" hidden><div class="sheet-in" id="sheet-in"></div></div>
 
 <!-- ===== FOCUS MODE ===== -->
 <div class="focus" id="focus" hidden>
@@ -342,6 +367,90 @@ function renderLog(){
     : '<p class="empty">No brews logged yet.<br>Finish one and it lands here.</p>';
 }
 
+/* ---------- add new ---------- */
+const esc = s => String(s).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;');
+const fld = (id,label,type,attrs) => '<div class="field"><label for="f-'+id+'">'+label+'</label><input id="f-'+id+'" type="'+type+'" '+attrs+'></div>';
+let draftSteps = [];
+
+function openSheet(html){ $('sheet-in').innerHTML = html; $('sheet').hidden = false; }
+function closeSheet(){ $('sheet').hidden = true; $('sheet-in').innerHTML = ''; }
+
+function stepRowHTML(s,i){
+  return '<div class="steprow"><button type="button" class="srm" data-i="'+i+'" aria-label="Remove step">×</button>'
+    + '<div class="grid">'
+    + '<div class="field"><input id="f-sl-'+i+'" placeholder="Label (e.g. Bloom)" value="'+esc(s.label)+'"></div>'
+    + '<div class="field"><input id="f-st-'+i+'" type="number" min="0" placeholder="g" value="'+esc(s.target)+'"></div>'
+    + '<div class="field"><input id="f-sd-'+i+'" type="number" min="1" placeholder="sec" value="'+esc(s.dur)+'"></div>'
+    + '</div><input class="scue" id="f-sc-'+i+'" placeholder="Cue (optional)" value="'+esc(s.cue||'')+'"></div>';
+}
+
+function renderRecipeSheet(){
+  openSheet(
+    '<p class="eyebrow">New recipe</p><h2 class="title">Add recipe</h2>'
+    + fld('rname','Name','text','placeholder="My V60"')
+    + '<div class="grid3" style="margin-bottom:12px">'
+    + fld('rdose','Dose (g)','number','min="5" value="15"')
+    + fld('rwater','Water (g)','number','min="50" value="240"')
+    + fld('rtemp','Temp (°C)','number','min="60" max="100" value="94"')
+    + '</div>'
+    + fld('rgrind','Grind','text','placeholder="Medium, 6 clicks"')
+    + '<p class="eyebrow" style="margin-top:4px">Steps</p>'
+    + '<div class="stephead"><span>Step</span><span>To (g)</span><span>Sec</span></div>'
+    + draftSteps.map(stepRowHTML).join('')
+    + '<button type="button" class="addbtn" id="add-step">+ Add step</button>'
+    + '<div class="sheet-btns"><button class="fbtn primary" id="f-recipe-save">Add recipe</button>'
+    + '<button class="fbtn quiet" id="f-recipe-cancel">Cancel</button></div>');
+}
+
+function openBeanSheet(){
+  const today = new Date().toISOString().slice(0,10);
+  openSheet(
+    '<p class="eyebrow">New bean</p><h2 class="title">Add bean</h2>'
+    + fld('bname','Name','text','placeholder="Gayo Natural"')
+    + fld('broast','Roaster','text','placeholder="Roaster name"')
+    + fld('borigin','Origin','text','placeholder="Aceh, Indonesia"')
+    + '<div class="field"><label for="f-broastlvl">Roast</label><select id="f-broastlvl">'
+    + ['Light','Medium-light','Medium','Medium-dark','Dark'].map(r=>'<option>'+r+'</option>').join('') + '</select></div>'
+    + fld('broasted','Roasted','date','value="'+today+'"')
+    + '<div class="field"><label for="f-bnotes">Notes</label><textarea id="f-bnotes" placeholder="Tasting notes, brew tips…" style="min-height:60px;margin:0"></textarea></div>'
+    + '<div class="sheet-btns"><button class="fbtn primary" id="f-bean-save">Add bean</button>'
+    + '<button class="fbtn quiet" id="f-bean-cancel">Cancel</button></div>');
+}
+
+function collectSteps(){
+  draftSteps.forEach((s,i)=>{
+    s.label = $('f-sl-'+i).value;
+    s.target = $('f-st-'+i).value;
+    s.dur = $('f-sd-'+i).value;
+    s.cue = $('f-sc-'+i).value;
+  });
+}
+
+function saveRecipe(){
+  collectSteps();
+  const name = $('f-rname').value.trim();
+  const steps = draftSteps.filter(s => s.label.trim() && +s.dur > 0)
+    .map(s => ({ label:s.label.trim(), target:+s.target||0, dur:Math.max(1,Math.round(+s.dur)), cue:s.cue.trim()||undefined }));
+  if(!name || !steps.length){ $('f-rname').focus(); return; }
+  const r = { id:'r'+Date.now(), name, dose:+$('f-rdose').value||15, water:+$('f-rwater').value||240,
+    grind:$('f-rgrind').value.trim()||'Medium', temp:+$('f-rtemp').value||94, steps };
+  recipes.push(r); recipe = r;
+  closeSheet(); renderRecipes(); renderSetup(); show('recipes');
+}
+
+function saveBean(){
+  const name = $('f-bname').value.trim();
+  if(!name){ $('f-bname').focus(); return; }
+  const b = { id:'b'+Date.now(), name,
+    roaster:$('f-broast').value.trim()||'—',
+    origin:$('f-borigin').value.trim()||'—',
+    roast:$('f-broastlvl').value,
+    roasted:$('f-broasted').value||new Date().toISOString().slice(0,10),
+    notes:$('f-bnotes').value.trim() };
+  beans.push(b); bean = b;
+  closeSheet(); renderBeans(); renderSetup(); show('beans');
+}
+
 /* ---------- nav ---------- */
 function show(name){
   ['brew','recipes','beans','log'].forEach(n => $('s-'+n).hidden = (n !== name));
@@ -359,6 +468,23 @@ $('bean-list').addEventListener('click', e => {
   const c = e.target.closest('[data-b]'); if(!c) return;
   bean = beans.find(b => b.id === c.dataset.b); renderBeans(); renderSetup(); show('brew');
 });
+$('add-recipe').addEventListener('click', () => { draftSteps = [{label:'',target:'',dur:'',cue:''}]; renderRecipeSheet(); });
+$('add-bean').addEventListener('click', openBeanSheet);
+$('sheet-in').addEventListener('click', e => {
+  const id = e.target.id;
+  if(id === 'add-step'){ collectSteps(); draftSteps.push({label:'',target:'',dur:'',cue:''}); renderRecipeSheet(); }
+  else if(id === 'f-recipe-save') saveRecipe();
+  else if(id === 'f-bean-save') saveBean();
+  else if(e.target.closest('.srm')){
+    collectSteps();
+    draftSteps.splice(+e.target.closest('.srm').dataset.i,1);
+    if(!draftSteps.length) draftSteps.push({label:'',target:'',dur:'',cue:''});
+    renderRecipeSheet();
+  }
+  else if(id === 'f-recipe-cancel' || id === 'f-bean-cancel') closeSheet();
+});
+$('sheet').addEventListener('click', e => { if(e.target === $('sheet')) closeSheet(); });
+document.addEventListener('keydown', e => { if(e.key === 'Escape' && !$('sheet').hidden) closeSheet(); });
 wireFocus();
 renderSetup(); renderRecipes(); renderBeans(); renderLog();
 </script>
